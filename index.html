@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🧪 Resorte Rebelde - Juego de Cartas | Ley de Hooke + EDO</title>
+<style>
+    * {
+        box-sizing: border-box;
+        user-select: none;
+    }
+
+    body {
+        margin: 0;
+        background: linear-gradient(145deg, #070b17 0%, #12172f 100%);
+        color: #eef5ff;
+        font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Inter', sans-serif;
+        overflow-x: hidden;
+        min-height: 100vh;
+        position: relative;
+    }
+
+    /* Patrón de resortes animados sutiles */
+    body::after {
+        content: "🌀🌀🌀";
+        position: fixed;
+        bottom: 10px;
+        right: 10px;
+        font-size: 70px;
+        opacity: 0.04;
+        pointer-events: none;
+        white-space: pre;
+        transform: rotate(-15deg);
+        animation: floatSpring 20s infinite linear;
+    }
+
+    @keyframes floatSpring {
+        0% { transform: rotate(-15deg) translateY(0px); opacity: 0.03; }
+        50% { transform: rotate(-10deg) translateY(-20px); opacity: 0.07; }
+        100% { transform: rotate(-15deg) translateY(0px); opacity: 0.03; }
+    }
+
+    /* Header mejorado */
+    .header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        background: rgba(8, 12, 24, 0.92);
+        backdrop-filter: blur(12px);
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        z-index: 100;
+        border-bottom: 2px solid #6ee7b7;
+        box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(110, 231, 183, 0.2);
+    }
+
+    .header-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .mascot {
+        font-size: 38px;
+        filter: drop-shadow(0 0 6px #6ee7b7);
+        animation: bounceResorte 1.2s infinite alternate ease-in-out;
+    }
+
+    @keyframes bounceResorte {
+        0% { transform: translateY(0px) rotate(0deg); }
+        100% { transform: translateY(-6px) rotate(6deg); }
+    }
+
+    .title {
+        font-size: 1.45rem;
+        font-weight: 800;
+        background: linear-gradient(135deg, #c4ffdf, #6ee7b7);
+        background-clip: text;
+        -webkit-background-clip: text;
+        color: transparent;
+        letter-spacing: -0.3px;
+    }
+
+    .subtitle {
+        font-size: 0.7rem;
+        color: #a5f3c6;
+        opacity: 0.9;
+        font-weight: 500;
+    }
+
+    button {
+        padding: 8px 20px;
+        background: #1f2a3e;
+        border: 1.5px solid #6ee7b7;
+        color: #d9f0e6;
+        border-radius: 60px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: 0.2s ease;
+        box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(4px);
+    }
+
+    button:hover {
+        background: #2a3a55;
+        transform: translateY(-3px) scale(1.02);
+        border-color: #a3f7d0;
+        color: white;
+        box-shadow: 0 8px 18px rgba(110, 231, 183, 0.3);
+    }
+
+    /* Tablero */
+    .game-container {
+        margin: 110px auto 30px;
+        padding: 16px;
+        max-width: 720px;
+    }
+
+    .info-bar {
+        background: rgba(20, 28, 44, 0.7);
+        backdrop-filter: blur(12px);
+        border-radius: 80px;
+        padding: 10px 20px;
+        display: flex;
+        justify-content: center;
+        gap: 32px;
+        margin-bottom: 28px;
+        font-weight: 600;
+        font-size: 1.1rem;
+        border: 1px solid rgba(110, 231, 183, 0.3);
+        width: fit-content;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .info-bar div {
+        background: #0b1020;
+        padding: 5px 18px;
+        border-radius: 40px;
+        letter-spacing: 0.5px;
+    }
+
+    .info-bar span {
+        color: #6ee7b7;
+        font-weight: 800;
+        margin-left: 8px;
+        font-size: 1.3rem;
+    }
+
+    /* Grid responsivo */
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        max-width: 620px;
+        margin: 0 auto;
+    }
+
+    .card {
+        cursor: pointer;
+        aspect-ratio: 1 / 1;
+        position: relative;
+        transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+        transform-style: preserve-3d;
+        border-radius: 24px;
+    }
+
+    .card.flipped {
+        transform: rotateY(180deg);
+    }
+
+    .card-inner {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border-radius: 24px;
+        backface-visibility: hidden;
+        box-shadow: 0 12px 20px -8px rgba(0, 0, 0, 0.5);
+        transition: box-shadow 0.2s;
+    }
+
+    .front {
+        background: linear-gradient(145deg, #172033, #0f1424);
+        transform: rotateY(180deg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 12px;
+        font-size: 0.9rem;
+        font-weight: 500;
+        border: 2px solid #6ee7b7;
+        color: #f0f9ff;
+        border-radius: 24px;
+        word-break: break-word;
+        overflow-y: auto;
+    }
+
+    .back {
+        background: radial-gradient(circle at 30% 20%, #2c3e4e, #0f1a24);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3.4rem;
+        font-weight: bold;
+        border: 2px solid #6ee7b7;
+        border-radius: 24px;
+        backdrop-filter: blur(2px);
+        box-shadow: inset 0 0 12px rgba(110,231,183,0.3);
+    }
+
+    .card.matched {
+        filter: drop-shadow(0 0 12px #6ee7b7);
+        opacity: 0.85;
+        cursor: default;
+        transform: scale(0.98);
+    }
+
+    .card.matched .front {
+        background: linear-gradient(145deg, #1e372a, #102a1f);
+        border-color: #c4ffdf;
+    }
+
+    /* Modal premium */
+    .modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        backdrop-filter: blur(8px);
+        z-index: 200;
+        align-items: center;
+        justify-content: center;
+        transition: 0.2s;
+    }
+
+    .modal-content {
+        background: #101824;
+        max-width: 560px;
+        width: 90%;
+        padding: 28px 24px;
+        border-radius: 48px;
+        border: 2px solid #6ee7b7;
+        box-shadow: 0 20px 35px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(110, 231, 183, 0.2);
+        animation: modalPop 0.35s ease;
+    }
+
+    @keyframes modalPop {
+        from {
+            opacity: 0;
+            transform: scale(0.92) translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    .badge-spring {
+        background: #6ee7b733;
+        border-radius: 100px;
+        padding: 6px 12px;
+        font-size: 0.8rem;
+        font-weight: bold;
+        text-align: center;
+        width: fit-content;
+        margin: 12px auto 0;
+    }
+
+    /* Partículas */
+    .spring-particle {
+        position: fixed;
+        pointer-events: none;
+        font-size: 28px;
+        z-index: 1000;
+        filter: drop-shadow(0 0 4px #6ee7b7);
+        transition: all 1s cubic-bezier(0.2, 0.9, 0.4, 1.2);
+    }
+
+    @media (max-width: 550px) {
+        .grid {
+            gap: 10px;
+        }
+        .front {
+            font-size: 0.7rem;
+            padding: 8px;
+        }
+        .back {
+            font-size: 2.4rem;
+        }
+        .title {
+            font-size: 1rem;
+        }
+        button {
+            padding: 6px 12px;
+            font-size: 0.7rem;
+        }
+        .info-bar div {
+            padding: 3px 12px;
+            font-size: 0.9rem;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="header">
+    <div class="header-left">
+        <div class="mascot">🧪🌀</div>
+        <div>
+            <div class="title">⚡ RESORTE REBELDE ⚡</div>
+            <div class="subtitle">Ley de Hooke · Ecuación Diferencial · Fuerza Restauradora</div>
+        </div>
+    </div>
+    <div class="header-buttons" style="display: flex; gap: 8px;">
+        <button onclick="showTheoryModal()">📘 Teoría + EDO</button>
+        <button onclick="restartGame()">🔄 Reiniciar</button>
+    </div>
+</div>
+
+<div class="game-container">
+    <div class="info-bar">
+        <div>🎯 Intentos: <span id="attempts">0</span></div>
+        <div>⏱️ Tiempo: <span id="timer">0</span> s</div>
+        <div>🧩 Parejas: <span id="pairs">0 / 8</span></div>
+    </div>
+    <div class="grid" id="grid"></div>
+</div>
+
+<div id="modal" class="modal" onclick="if(event.target===this) closeModal()">
+    <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+    // ====================== DATOS MEJORADOS (creativos + educativos) ======================
+    const cardsData = [
+        { id: 1, type: "question", text: "📌 ¿Qué enuncia la <b>Ley de Hooke</b>?" },
+        { id: 1, type: "answer",   text: "⚡ <b>F = −k·x</b><br><span style='font-size:0.8rem'>Fuerza restauradora proporcional al desplazamiento</span>" },
+        
+        { id: 2, type: "question", text: "🧮 Ecuación diferencial <br>completa del sistema masa-resorte" },
+        { id: 2, type: "answer",   text: "<b>m·x″ + b·x′ + k·x = 0</b><br><span style='font-size:0.7rem'>Movimiento amortiguado</span>" },
+        
+        { id: 3, type: "question", text: "🔩 ¿Qué representa <b>k</b> en un resorte?" },
+        { id: 3, type: "answer",   text: "🧬 <b>Rigidez / constante elástica</b><br> (N/m)" },
+        
+        { id: 4, type: "question", text: "🌊 ¿Qué representa <b>b</b> en la EDO?" },
+        { id: 4, type: "answer",   text: "🌀 Coeficiente de <b>amortiguamiento</b><br> (fricción viscosa)" },
+        
+        { id: 5, type: "question", text: "🚗 Ejemplo real de sistema resorte" },
+        { id: 5, type: "answer",   text: "🏎️ Suspensión de auto · Colchón · Trampolín" },
+        
+        { id: 6, type: "question", text: "🎵 Si <b>b = 0</b> y no hay fricción, el movimiento es..." },
+        { id: 6, type: "answer",   text: "🕰️ <b>Movimiento Armónico Simple (MAS)</b><br> sinusoidal eterno" },
+        
+        { id: 7, type: "question", text: "🔄 Nombre de la fuerza que siempre apunta al equilibrio" },
+        { id: 7, type: "answer",   text: "🎯 <b>Fuerza restauradora</b><br> (Hooke es su reina)" },
+        
+        { id: 8, type: "question", text: "📈 Solución general del movimiento oscilatorio amortiguado" },
+        { id: 8, type: "answer",   text: "✨ <b>x(t) = A·e^(−γt)·cos(ωt + φ)</b><br> Amortiguación exponencial" }
+    ];
+
+    let gameCards = [];         // copia barajada de cartas
+    let flippedCards = [];      // almacena {element, index}
+    let matchedPairsCount = 0;
+    let attemptsCount = 0;
+    let timerSeconds = 0;
+    let timerInterval = null;
+    let canFlip = true;          // evitar múltiples clicks mientras se revisa match
+
+    // Elementos DOM
+    const gridEl = document.getElementById("grid");
+    const attemptsSpan = document.getElementById("attempts");
+    const timerSpan = document.getElementById("timer");
+    const pairsSpan = document.getElementById("pairs");
+
+    // Función shuffle mejorada
+    function shuffleArray(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // Construcción del tablero
+    function buildBoard() {
+        // Duplicar y barajar
+        gameCards = shuffleArray([...cardsData]);
+        gridEl.innerHTML = "";
+        flippedCards = [];
+        canFlip = true;
+
+        gameCards.forEach((card, idx) => {
+            const cardDiv = document.createElement("div");
+            cardDiv.className = "card";
+            cardDiv.setAttribute("data-id", card.id);
+            cardDiv.setAttribute("data-type", card.type);
+            cardDiv.setAttribute("data-index", idx);
+            
+            // contenido interno
+            cardDiv.innerHTML = `
+                <div class="card-inner">
+                    <div class="front">${card.text}</div>
+                    <div class="back">🧪🌀</div>
+                </div>
+            `;
+            cardDiv.addEventListener("click", (e) => {
+                e.stopPropagation();
+                handleCardClick(cardDiv, idx);
+            });
+            gridEl.appendChild(cardDiv);
+        });
+    }
+
+    // Efecto partículas resortes
+    function burstSpringParticles(x, y) {
+        const particlesCount = 22;
+        for (let i = 0; i < particlesCount; i++) {
+            const particle = document.createElement("div");
+            particle.className = "spring-particle";
+            particle.textContent = Math.random() > 0.5 ? "🌀" : "⚡";
+            particle.style.left = x + "px";
+            particle.style.top = y + "px";
+            particle.style.fontSize = (18 + Math.random() * 22) + "px";
+            document.body.appendChild(particle);
+            
+            const angle = Math.random() * Math.PI * 2;
+            const distance = 50 + Math.random() * 110;
+            const tx = Math.cos(angle) * distance;
+            const ty = Math.sin(angle) * distance - 40;
+            particle.style.transform = `translate(${tx}px, ${ty}px) rotate(${angle * 57}deg)`;
+            particle.style.opacity = "0";
+            
+            setTimeout(() => particle.remove(), 950);
+        }
+    }
+
+    // Mostrar mini explicación al hacer match (modal breve)
+    let matchModalTimer = null;
+    function showQuickConcept(pairedId) {
+        // buscamos la pregunta para mostrar info didáctica
+        const questionCard = cardsData.find(c => c.id === pairedId && c.type === "question");
+        const answerCard = cardsData.find(c => c.id === pairedId && c.type === "answer");
+        if (!questionCard) return;
+        
+        const modal = document.getElementById("modal");
+        const modalContent = document.getElementById("modalContent");
+        modalContent.innerHTML = `
+            <div style="text-align:center">
+                <span style="font-size:3rem">🧪✨</span>
+                <h3 style="color:#6ee7b7; margin: 8px 0;">¡Pareja descubierta!</h3>
+                <div style="background:#0a0f1a; padding:16px; border-radius:28px; margin:12px 0;">
+                    <p style="font-size:1.1rem; font-weight:bold;">${questionCard.text}</p>
+                    <p style="font-size:1rem; border-top:1px solid #2e3a4a; padding-top:12px;">✅ ${answerCard.text}</p>
+                </div>
+                <p class="badge-spring">📚 Concepto clave para entender resortes reales</p>
+                <button id="closeMatchModalBtn" style="margin-top: 20px; width:100%; background:#1f2f3c;">Continuar →</button>
+            </div>
+        `;
+        modal.style.display = "flex";
+        const closeBtn = document.getElementById("closeMatchModalBtn");
+        const closeHandler = () => {
+            modal.style.display = "none";
+            if (closeBtn) closeBtn.removeEventListener("click", closeHandler);
+        };
+        if (closeBtn) closeBtn.addEventListener("click", closeHandler);
+        // auto cierre después de 2.8 segundos (para no interrumpir tanto)
+        if (matchModalTimer) clearTimeout(matchModalTimer);
+        matchModalTimer = setTimeout(() => {
+            if (modal.style.display === "flex") {
+                modal.style.display = "none";
+            }
+        }, 2800);
+    }
+
+    // Lógica principal de volteo
+    function handleCardClick(cardElement, index) {
+        // condiciones bloqueantes
+        if (!canFlip) return;
+        if (cardElement.classList.contains("flipped")) return;
+        if (cardElement.classList.contains("matched")) return;
+        if (flippedCards.length >= 2) return;
+        
+        // Voltear
+        cardElement.classList.add("flipped");
+        flippedCards.push({ element: cardElement, idx: index });
+        
+        // Si tenemos 2 cartas volteadas
+        if (flippedCards.length === 2) {
+            canFlip = false;
+            attemptsCount++;
+            attemptsSpan.textContent = attemptsCount;
+            
+            const first = flippedCards[0];
+            const second = flippedCards[1];
+            const cardFirst = gameCards[first.idx];
+            const cardSecond = gameCards[second.idx];
+            
+            // Verificar match: mismo id y diferente tipo (pregunta vs respuesta)
+            const isMatch = (cardFirst.id === cardSecond.id && cardFirst.type !== cardSecond.type);
+            
+            if (isMatch) {
+                // MATCH !
+                first.element.classList.add("matched");
+                second.element.classList.add("matched");
+                matchedPairsCount++;
+                pairsSpan.textContent = `${matchedPairsCount} / 8`;
+                
+                // Partículas en centro de ambas cartas
+                const rect1 = first.element.getBoundingClientRect();
+                const rect2 = second.element.getBoundingClientRect();
+                const centerX = (rect1.left + rect1.right) / 2;
+                const centerY = (rect1.top + rect1.bottom) / 2;
+                burstSpringParticles(centerX, centerY);
+                burstSpringParticles((rect2.left+rect2.right)/2, (rect2.top+rect2.bottom)/2);
+                
+                // Mostrar explicación educativa
+                showQuickConcept(cardFirst.id);
+                
+                // Victoria
+                if (matchedPairsCount === 8) {
+                    clearInterval(timerInterval);
+                    winGameFull();
+                }
+                
+                // Limpiar flipped y reactivar
+                flippedCards = [];
+                canFlip = true;
+            } else {
+                // No match: esperar y voltear de nuevo
+                setTimeout(() => {
+                    first.element.classList.remove("flipped");
+                    second.element.classList.remove("flipped");
+                    flippedCards = [];
+                    canFlip = true;
+                }, 900);
+            }
+        }
+    }
+    
+    // Victoria final
+    function winGameFull() {
+        clearInterval(timerInterval);
+        const modal = document.getElementById("modal");
+        const modalContent = document.getElementById("modalContent");
+        modalContent.innerHTML = `
+            <div style="text-align:center">
+                <div style="font-size:4rem;">🏆🧪🎉</div>
+                <h2 style="color:#6ee7b7; font-size:2rem;">¡RESORTE TRIUNFANTE!</h2>
+                <p style="font-size:1.2rem;">Has dominado la Ley de Hooke y las EDO.</p>
+                <div style="background:#0b111e; border-radius: 2rem; padding: 12px; margin: 16px 0;">
+                    <p>✅ Intentos: <strong>${attemptsCount}</strong></p>
+                    <p>⏱️ Tiempo total: <strong>${timerSeconds}</strong> segundos</p>
+                    <p>🧬 Precisión: ${Math.round((16/(attemptsCount*2))*100)}%</p>
+                </div>
+                <button onclick="restartGame()" style="width:100%; margin-bottom: 8px;">🔄 Nueva partida</button>
+                <button onclick="showTheoryModal()" style="width:100%; background:#1e2f3c;">📖 Repasar teoría</button>
+            </div>
+        `;
+        modal.style.display = "flex";
+    }
+    
+    // Modal teoría completa y elegante
+    function showTheoryModal() {
+        const modal = document.getElementById("modal");
+        const content = document.getElementById("modalContent");
+        content.innerHTML = `
+            <div style="text-align:left">
+                <h2 style="color:#6ee7b7; display:flex; gap:10px; align-items:center;">🧪 Ley de Hooke + Ecuación Diferencial</h2>
+                <p><strong>🔹 Ley de Hooke:</strong> La fuerza restauradora es proporcional al desplazamiento: <br> <code style="background:#00000060; padding:4px 8px; border-radius:12px;">F = -k·x</code></p>
+                <p><strong>🔹 Ecuación del movimiento (amortiguado):</strong></p>
+                <div style="background:#03060c; padding: 14px; border-radius: 20px; text-align:center; margin: 8px 0;">
+                    <code style="font-size:1.2rem;">m · x''(t) + b · x'(t) + k · x(t) = 0</code>
+                </div>
+                <ul style="padding-left: 1.2rem;">
+                    <li><b>m</b> : masa (inercia)</li>
+                    <li><b>b</b> : amortiguamiento (fricción)</li>
+                    <li><b>k</b> : rigidez del resorte</li>
+                </ul>
+                <p><strong>✨ Solución característica:</strong> oscilaciones amortiguadas exponencialmente.</p>
+                <p><i>💡 “Resorte Rebelde” te enseña a asociar conceptos clave de física matemática.</i></p>
+                <button onclick="closeModal()" style="margin-top: 20px; width:100%;">Cerrar y seguir jugando</button>
+            </div>
+        `;
+        modal.style.display = "flex";
+    }
+    
+    function closeModal() {
+        document.getElementById("modal").style.display = "none";
+        if (matchModalTimer) clearTimeout(matchModalTimer);
+    }
+    
+    // Reinicio completo del juego
+    function restartGame() {
+        // detener timer anterior
+        if (timerInterval) clearInterval(timerInterval);
+        // resetear variables
+        matchedPairsCount = 0;
+        attemptsCount = 0;
+        timerSeconds = 0;
+        flippedCards = [];
+        canFlip = true;
+        
+        attemptsSpan.textContent = "0";
+        pairsSpan.textContent = "0 / 8";
+        timerSpan.textContent = "0";
+        
+        // reconstruir tablero
+        buildBoard();
+        
+        // iniciar timer
+        timerInterval = setInterval(() => {
+            timerSeconds++;
+            timerSpan.textContent = timerSeconds;
+        }, 1000);
+        
+        // cerrar modal si está abierto
+        closeModal();
+    }
+    
+    // Inicialización
+    function initGame() {
+        buildBoard();
+        if (timerInterval) clearInterval(timerInterval);
+        timerSeconds = 0;
+        timerSpan.textContent = "0";
+        timerInterval = setInterval(() => {
+            timerSeconds++;
+            timerSpan.textContent = timerSeconds;
+        }, 1000);
+    }
+    
+    // Exponer funciones globales para botones HTML
+    window.restartGame = restartGame;
+    window.showTheoryModal = showTheoryModal;
+    window.closeModal = closeModal;
+    
+    // Iniciar todo
+    initGame();
+</script>
+</body>
+</html>
